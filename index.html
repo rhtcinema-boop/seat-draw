@@ -43,6 +43,12 @@ textarea{width:100%;min-height:180px;resize:vertical;font-family:ui-monospace,Me
 .stat{padding:12px 16px;min-width:130px}
 .stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
 .stat span{font-size:12px;color:var(--sub);font-weight:600}
+.stat input.big{display:block;width:120px;font-size:22px;font-weight:700;padding:0 6px;margin:0 -6px;background:transparent;font-variant-numeric:tabular-nums}
+.stat input.big:hover{background:rgba(120,120,128,.10)}
+.rounds{display:flex;flex-direction:column;justify-content:center;gap:6px}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.chk input{width:18px;height:18px;accent-color:var(--blue);margin:0}
+.chk small{font-weight:400;color:var(--sub);font-size:12px;font-variant-numeric:tabular-nums}
 .layout{display:grid;grid-template-columns:1fr 300px;gap:16px;align-items:start}
 @media (max-width:980px){.layout{grid-template-columns:1fr}}
 .tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
@@ -97,6 +103,7 @@ textarea{width:100%;min-height:180px;resize:vertical;font-family:ui-monospace,Me
       <div class="row" style="margin-bottom:12px">
         <label class="f" style="flex:2;min-width:260px">大会名<input id="title" placeholder="CASA POKER LEAGUE Day2 Final"></label>
         <label class="f" style="flex:1;min-width:140px">日付<input id="date" placeholder="12/14"></label>
+        <label class="f" style="width:120px">総エントリー<input id="entry" inputmode="numeric" placeholder="223"></label>
         <label class="f">1卓の席数<select id="seats"></select></label>
         <label class="f">卓数<select id="tableCount"></select></label>
       </div>
@@ -116,9 +123,14 @@ Deke	29986	137,000
   <!-- 結果 -->
   <section id="drawView" class="hide">
     <div class="stats">
-      <div class="glass stat"><span>Entry</span><b id="sEntry">0</b></div>
+      <label class="glass stat"><span>総エントリー</span><input class="big" id="entry2" inputmode="numeric" placeholder="入力"></label>
+      <div class="glass stat"><span>Remain</span><b id="sEntry">0</b></div>
       <div class="glass stat"><span>Total</span><b id="sTotal">0</b></div>
       <div class="glass stat"><span>Average</span><b id="sAve">0</b></div>
+      <div class="glass stat rounds">
+        <label class="chk"><input type="checkbox" id="r1000">100の位を切り上げ <small>137,200→138,000</small></label>
+        <label class="chk"><input type="checkbox" id="r10000">1,000の位を切り上げ <small>137,200→140,000</small></label>
+      </div>
     </div>
     <div class="glass bar">
       <button class="btn" id="btnUndo">元に戻す</button>
@@ -157,7 +169,7 @@ const KEY = 'casa-seat-draw-v1';
 const fmt = n => Number(n || 0).toLocaleString('en-US');
 const TNAMES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
-let S = { title:'', date:'', seats:9, tableCount:0, raw:'', players:[], tables:[] };
+let S = { title:'', date:'', entry:'', round:0, seats:9, tableCount:0, raw:'', players:[], tables:[] };
 let history = [];
 const snap = () => JSON.stringify({ t:S.tables, s:S.players.map(p => [p.id, p.stack]) });
 function pushHistory(){ history.push(snap()); if (history.length > 100) history.shift(); }
@@ -240,6 +252,8 @@ function draw(){
 }
 
 /* ---------- 画面 ---------- */
+// 表示・合計・画像・コピーに使うチップ数（切り上げのチェックがあれば切り上げ後）
+const st = p => S.round ? Math.ceil(p.stack / S.round) * S.round : p.stack;
 const pById = id => S.players.find(p=>p.id===id);
 function seatLabel(id){
   for (const t of S.tables){ const s = t.seats.indexOf(id); if (s>=0) return `${t.name} - ${s+1}`; }
@@ -252,8 +266,10 @@ function render(){
   $('drawView').classList.toggle('hide', !inDraw);
   $('btnEdit').classList.toggle('hide', !inDraw);
   if (!inDraw) { renderPreview(); return; }
-  const total = S.players.reduce((a,p)=>a+p.stack,0);
+  const total = S.players.reduce((a,p)=>a+st(p),0);
   $('sEntry').textContent = S.players.length;
+  $('r1000').checked = S.round === 1000; $('r10000').checked = S.round === 10000;
+  if (document.activeElement !== $('entry2')) $('entry2').value = S.entry;
   $('sTotal').textContent = fmt(total);
   $('sAve').textContent = fmt(Math.round(total / (S.players.length||1)));
   $('btnUndo').disabled = !history.length;
@@ -262,7 +278,7 @@ function render(){
   S.tables.forEach((t, ti) => {
     const div = document.createElement('div'); div.className = 'glass tbl';
     const ps = t.seats.filter(Boolean).map(pById);
-    const sum = ps.reduce((a,p)=>a+p.stack,0);
+    const sum = ps.reduce((a,p)=>a+st(p),0);
     div.innerHTML = `<h3>Table ${t.name}<small>${ps.length}人 ・ ${fmt(sum)}</small></h3>`;
     t.seats.forEach((id, si) => {
       const p = id ? pById(id) : null;
@@ -270,7 +286,7 @@ function render(){
       el.className = 'seat' + (p ? '' : ' empty');
       if (selected && selected.t===ti && selected.s===si) el.classList.add('sel');
       else if (selected) el.classList.add('target');
-      el.innerHTML = `<span class="no">${si+1}</span><span class="nm">${p ? esc(p.name) + (p.count>1?`<span class="tag">×${p.count}</span>`:'') : '空き'}</span><span class="st${p ? ' ed' : ''}">${p ? fmt(p.stack) : ''}</span>`;
+      el.innerHTML = `<span class="no">${si+1}</span><span class="nm">${p ? esc(p.name) + (p.count>1?`<span class="tag">×${p.count}</span>`:'') : '空き'}</span><span class="st${p ? ' ed' : ''}">${p ? fmt(st(p)) : ''}</span>`;
       if (p) el.querySelector('.st').addEventListener('click', e => { e.stopPropagation(); editStack(p, e.currentTarget); });
       el.dataset.t = ti; el.dataset.s = si;
       el.draggable = !!p;
@@ -286,9 +302,9 @@ function render(){
   });
 
   const list = $('list'); list.innerHTML = '';
-  [...S.players].sort((a,b)=>b.stack-a.stack).forEach((p, i) => {
+  [...S.players].sort((a,b)=>st(b)-st(a)).forEach((p, i) => {
     const d = document.createElement('div'); d.className='li';
-    d.innerHTML = `<span class="r">${i+1}</span><span>${esc(p.name)}${p.count>1?`<span class="tag">×${p.count}</span>`:''}</span><span class="s">${fmt(p.stack)}</span><span class="p">${seatLabel(p.id)}</span>`;
+    d.innerHTML = `<span class="r">${i+1}</span><span>${esc(p.name)}${p.count>1?`<span class="tag">×${p.count}</span>`:''}</span><span class="s">${fmt(st(p))}</span><span class="p">${seatLabel(p.id)}</span>`;
     list.appendChild(d);
   });
 }
@@ -373,8 +389,8 @@ function makeImage(){
   g.fillStyle = '#fff'; g.font = F(800, 46);
   fitText(g, S.title || 'Seat Draw', pad, 170, W - pad*2);
   g.fillStyle = 'rgba(255,255,255,.7)'; g.font = F(600, 26);
-  const total = S.players.reduce((a,p)=>a+p.stack,0);
-  const info = [S.date, `Entry ${S.players.length}`, `Total ${fmt(total)}`, `Ave ${fmt(Math.round(total/(S.players.length||1)))}`].filter(Boolean).join('   ·   ');
+  const total = S.players.reduce((a,p)=>a+st(p),0);
+  const info = [S.date, S.entry ? `Entry ${fmt(S.entry)}` : '', `Remain ${S.players.length}`, `Total ${fmt(total)}`, `Ave ${fmt(Math.round(total/(S.players.length||1)))}`].filter(Boolean).join('   ·   ');
   fitText(g, info, pad, 222, W - pad*2);
   g.strokeStyle = 'rgba(217,180,95,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(pad, 256); g.lineTo(W-pad, 256); g.stroke();
 
@@ -398,11 +414,11 @@ function makeImage(){
         g.fillStyle = '#fff'; g.font = F(700, 24);
         fitText(g, p.name, cx+62, y + 27, bw - 62 - 18);
         g.fillStyle = 'rgba(255,255,255,.7)'; g.font = F(600, 18);
-        g.fillText(fmt(p.stack), cx+62, y + 50);
+        g.fillText(fmt(st(p)), cx+62, y + 50);
       } else if (p){
         g.fillStyle = 'rgba(255,255,255,.75)'; g.font = F(600, stackSize); g.textAlign = 'right';
-        const st = fmt(p.stack); g.fillText(st, cx+bw-22, mid);
-        const sw = g.measureText(st).width;
+        const sv = fmt(st(p)); g.fillText(sv, cx+bw-22, mid);
+        const sw = g.measureText(sv).width;
         g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = F(700, nameSize);
         fitText(g, p.name, cx+62, mid, bw - 62 - 22 - sw - 14);
       } else {
@@ -434,7 +450,15 @@ function init(){
   for (let i=1;i<=12;i++) $('tableCount').insertAdjacentHTML('beforeend', `<option value="${i}">${i}</option>`);
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)||'{}')); } catch(e){}
   $('title').value = S.title; $('date').value = S.date; $('raw').value = S.raw;
-  $('seats').value = S.seats; $('tableCount').value = S.tableCount;
+  $('seats').value = S.seats; $('tableCount').value = S.tableCount; $('entry').value = S.entry;
+  ['entry','entry2'].forEach(k => $(k).addEventListener('input', e => {
+    const v = norm(e.target.value).replace(/[^\d]/g, '');
+    S.entry = v ? Number(v) : ''; save();
+    const other = $(k === 'entry' ? 'entry2' : 'entry'); other.value = S.entry;
+  }));
+  [['r1000',1000],['r10000',10000]].forEach(([k,v]) => $(k).addEventListener('change', e => {
+    S.round = e.target.checked ? v : 0; save(); render();
+  }));
 
   ['title','date'].forEach(k => $(k).addEventListener('input', e => { S[k] = e.target.value; save(); }));
   $('raw').addEventListener('input', e => { S.raw = e.target.value; save(); renderPreview(); });
@@ -458,7 +482,7 @@ function init(){
   };
   $('btnCopy').onclick = async () => {
     const lines = ['卓\t席\t名前\tFans ID\tスタック'];
-    S.tables.forEach(t => t.seats.forEach((id, s) => { if(!id) return; const p=pById(id); lines.push([t.name, s+1, p.name, p.fid, p.stack].join('\t')); }));
+    S.tables.forEach(t => t.seats.forEach((id, s) => { if(!id) return; const p=pById(id); lines.push([t.name, s+1, p.name, p.fid, st(p)].join('\t')); }));
     try { await navigator.clipboard.writeText(lines.join('\n')); toast('コピーしました'); } catch(e){ toast('コピーできませんでした'); }
   };
   $('btnImage').onclick = () => {

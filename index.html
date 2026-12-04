@@ -56,6 +56,9 @@ textarea{width:100%;min-height:180px;resize:vertical;font-family:ui-monospace,Me
 .seat .no{font-size:12px;color:var(--sub);font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
 .seat .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .seat .st{font-variant-numeric:tabular-nums;color:var(--sub);font-size:14px}
+.seat .st.ed{padding:4px 8px;margin:-4px -6px -4px 0;border-radius:8px;cursor:text}
+.seat .st.ed:hover{background:rgba(120,120,128,.14);color:var(--text)}
+.seat .st input{width:110px;text-align:right;padding:4px 8px;font-size:14px;font-variant-numeric:tabular-nums}
 .seat.empty .nm{color:var(--sub);font-weight:400}
 .seat.sel{background:var(--sel);border-color:var(--blue)}
 .seat.over{background:var(--sel);border-style:dashed;border-color:var(--blue)}
@@ -120,7 +123,7 @@ Deke	29986	137,000
     <div class="glass bar">
       <button class="btn" id="btnUndo">元に戻す</button>
       <button class="btn" id="btnRedraw">引き直す</button>
-      <span class="hint" id="moveHint">名前をタップ →<wbr>動かしたい席をタップ<wbr>（ドラッグでも可）</span>
+      <span class="hint" id="moveHint">名前をタップ →<wbr>動かしたい席をタップ<wbr>（ドラッグでも可）。<wbr>数字をタップで<wbr>チップ数を変更</span>
       <div class="grow"></div>
       <button class="btn" id="btnCopy">スプシ用にコピー</button>
       <button class="btn primary" id="btnImage">SNS画像</button>
@@ -156,6 +159,9 @@ const TNAMES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 let S = { title:'', date:'', seats:9, tableCount:0, raw:'', players:[], tables:[] };
 let history = [];
+const snap = () => JSON.stringify({ t:S.tables, s:S.players.map(p => [p.id, p.stack]) });
+function pushHistory(){ history.push(snap()); if (history.length > 100) history.shift(); }
+function restore(j){ const o = JSON.parse(j); S.tables = o.t; const m = new Map(o.s); S.players.forEach(p => { if (m.has(p.id)) p.stack = m.get(p.id); }); }
 let selected = null; // {t,s}
 
 /* ---------- 読み込み（テキスト → 人） ---------- */
@@ -264,7 +270,8 @@ function render(){
       el.className = 'seat' + (p ? '' : ' empty');
       if (selected && selected.t===ti && selected.s===si) el.classList.add('sel');
       else if (selected) el.classList.add('target');
-      el.innerHTML = `<span class="no">${si+1}</span><span class="nm">${p ? esc(p.name) + (p.count>1?`<span class="tag">×${p.count}</span>`:'') : '空き'}</span><span class="st">${p ? fmt(p.stack) : ''}</span>`;
+      el.innerHTML = `<span class="no">${si+1}</span><span class="nm">${p ? esc(p.name) + (p.count>1?`<span class="tag">×${p.count}</span>`:'') : '空き'}</span><span class="st${p ? ' ed' : ''}">${p ? fmt(p.stack) : ''}</span>`;
+      if (p) el.querySelector('.st').addEventListener('click', e => { e.stopPropagation(); editStack(p, e.currentTarget); });
       el.dataset.t = ti; el.dataset.s = si;
       el.draggable = !!p;
       el.addEventListener('click', () => onSeat(ti, si));
@@ -297,6 +304,25 @@ function renderPreview(){
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
+/* ---------- チップ数の入力 ---------- */
+function editStack(p, span){
+  if (selected) { selected = null; render(); return; }
+  const inp = document.createElement('input');
+  inp.type = 'text'; inp.inputMode = 'numeric'; inp.value = p.stack; inp.setAttribute('aria-label', p.name + ' のチップ数');
+  span.textContent = ''; span.appendChild(inp); inp.focus(); inp.select();
+  let done = false;
+  const finish = ok => {
+    if (done) return; done = true;
+    const v = toNum(norm(inp.value).trim());
+    if (ok && inp.value.trim() !== '' && !isNaN(v) && v >= 0 && v !== p.stack) { pushHistory(); p.stack = v; save(); }
+    else if (ok && (isNaN(v) || v < 0)) toast('数字で入れてください');
+    render();
+  };
+  inp.addEventListener('click', e => e.stopPropagation());
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); finish(true); } if (e.key === 'Escape') { e.stopPropagation(); finish(false); } });
+  inp.addEventListener('blur', () => finish(true));
+}
+
 /* ---------- 移動 ---------- */
 function onSeat(t, s){
   if (!selected){
@@ -309,7 +335,7 @@ function onSeat(t, s){
 }
 function move(at, as, bt, bs){
   if (at===bt && as===bs) { render(); return; }
-  history.push(JSON.stringify(S.tables)); if (history.length>100) history.shift();
+  pushHistory();
   const A = S.tables[at].seats, B = S.tables[bt].seats;
   [A[as], B[bs]] = [B[bs], A[as]];
   save(); render();
@@ -423,9 +449,9 @@ function init(){
   };
   $('btnRedraw').onclick = () => {
     if (!confirm('席を全部引き直します。よろしいですか？')) return;
-    history.push(JSON.stringify(S.tables)); selected=null; draw(); save(); render();
+    pushHistory(); selected=null; draw(); save(); render();
   };
-  $('btnUndo').onclick = () => { if(!history.length) return; S.tables = JSON.parse(history.pop()); selected=null; save(); render(); };
+  $('btnUndo').onclick = () => { if(!history.length) return; restore(history.pop()); selected=null; save(); render(); };
   $('btnEdit').onclick = () => {
     if (!confirm('入力に戻ると、今の席割りは消えます。よろしいですか？')) return;
     S.tables = []; history = []; selected = null; save(); render();
@@ -452,7 +478,7 @@ function init(){
   };
   document.addEventListener('keydown', e => {
     if (e.key==='Escape'){ if(selected){selected=null;render();} $('modal').classList.add('hide'); }
-    if ((e.metaKey||e.ctrlKey) && e.key==='z' && !$('drawView').classList.contains('hide') && document.activeElement.tagName!=='TEXTAREA'){ e.preventDefault(); $('btnUndo').click(); }
+    if ((e.metaKey||e.ctrlKey) && e.key==='z' && !$('drawView').classList.contains('hide') && !['TEXTAREA','INPUT'].includes(document.activeElement.tagName)){ e.preventDefault(); $('btnUndo').click(); }
   });
   render();
 }

@@ -46,9 +46,10 @@ textarea{width:100%;min-height:180px;resize:vertical;font-family:ui-monospace,Me
 .stat input.big{display:block;width:120px;font-size:22px;font-weight:700;padding:0 6px;margin:0 -6px;background:transparent;font-variant-numeric:tabular-nums}
 .stat input.big:hover{background:rgba(120,120,128,.10)}
 .rounds{display:flex;flex-direction:column;justify-content:center;gap:6px}
-.chk{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.chk{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
 .chk input{width:18px;height:18px;accent-color:var(--blue);margin:0}
 .chk small{font-weight:400;color:var(--sub);font-size:12px;font-variant-numeric:tabular-nums}
+@media (max-width:600px){.chk small{flex-basis:100%;padding-left:26px}}
 .layout{display:grid;grid-template-columns:1fr 300px;gap:16px;align-items:start}
 @media (max-width:980px){.layout{grid-template-columns:1fr}}
 .tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
@@ -128,8 +129,8 @@ Deke	29986	137,000
       <div class="glass stat"><span>Total</span><b id="sTotal">0</b></div>
       <div class="glass stat"><span>Average</span><b id="sAve">0</b></div>
       <div class="glass stat rounds">
-        <label class="chk"><input type="checkbox" id="r1000">100の位を切り上げ <small>137,200→138,000</small></label>
-        <label class="chk"><input type="checkbox" id="r10000">1,000の位を切り上げ <small>137,200→140,000</small></label>
+        <label class="chk"><input type="checkbox" id="r500">100点チップをカラーアップ <small>131,200→131,500</small></label>
+        <label class="chk"><input type="checkbox" id="r5000">1,000点チップをカラーアップ <small>131,200→135,000</small></label>
       </div>
     </div>
     <div class="glass bar">
@@ -268,7 +269,7 @@ function render(){
   if (!inDraw) { renderPreview(); return; }
   const total = S.players.reduce((a,p)=>a+st(p),0);
   $('sEntry').textContent = S.players.length;
-  $('r1000').checked = S.round === 1000; $('r10000').checked = S.round === 10000;
+  $('r500').checked = S.round === 500; $('r5000').checked = S.round === 5000;
   if (document.activeElement !== $('entry2')) $('entry2').value = S.entry;
   $('sTotal').textContent = fmt(total);
   $('sAve').textContent = fmt(Math.round(total / (S.players.length||1)));
@@ -449,6 +450,7 @@ function init(){
   $('tableCount').insertAdjacentHTML('beforeend', `<option value="0">自動</option>`);
   for (let i=1;i<=12;i++) $('tableCount').insertAdjacentHTML('beforeend', `<option value="${i}">${i}</option>`);
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)||'{}')); } catch(e){}
+  if (![0,500,5000].includes(S.round)) S.round = 0;
   $('title').value = S.title; $('date').value = S.date; $('raw').value = S.raw;
   $('seats').value = S.seats; $('tableCount').value = S.tableCount; $('entry').value = S.entry;
   ['entry','entry2'].forEach(k => $(k).addEventListener('input', e => {
@@ -456,7 +458,7 @@ function init(){
     S.entry = v ? Number(v) : ''; save();
     const other = $(k === 'entry' ? 'entry2' : 'entry'); other.value = S.entry;
   }));
-  [['r1000',1000],['r10000',10000]].forEach(([k,v]) => $(k).addEventListener('change', e => {
+  [['r500',500],['r5000',5000]].forEach(([k,v]) => $(k).addEventListener('change', e => {
     S.round = e.target.checked ? v : 0; save(); render();
   }));
 

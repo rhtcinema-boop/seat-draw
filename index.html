@@ -374,7 +374,7 @@ function makeImage(){
   const F = (w, px, fam = SANS) => `${w} ${px}px ${fam}`;
   const GOLD = '#d9b45f', GOLD_DIM = 'rgba(217,180,95,.72)', LINE = 'rgba(255,255,255,.10)';
 
-  const headH = 456;
+  const headH = 424;
   const gridH = rowsN * blockH + (rowsN-1) * gap;
   const H = Math.max(1080, headH + gridH + footH);
   const oy = headH + Math.max(0, Math.round((H - headH - footH - gridH) / 2 / 8) * 8);
@@ -395,11 +395,10 @@ function makeImage(){
   g.fillStyle = tg; g.font = F(400, 104, SERIF); track(10);
   g.fillText('SEAT DRAW', W/2 + 5, 168); track(0);
   if (S.title){ g.fillStyle = '#fff'; g.font = F(600, 36); track(1); fitText(g, S.title, W/2, 232, W - pad*2, 'center'); track(0); }
-  if (S.date){ g.fillStyle = 'rgba(255,255,255,.66)'; g.font = F(500, 24); g.textAlign = 'center'; track(2); g.fillText(S.date, W/2 + 1, S.title ? 276 : 232); track(0); }
 
   // 細い線
   const hair = (y) => { const lg = g.createLinearGradient(pad,0,W-pad,0); lg.addColorStop(0,'rgba(217,180,95,0)'); lg.addColorStop(.5,'rgba(217,180,95,.6)'); lg.addColorStop(1,'rgba(217,180,95,0)'); g.fillStyle = lg; g.fillRect(pad, y, W-pad*2, 1.5); };
-  hair(312);
+  hair(280);
 
   // 数字：2段（上に項目名・下に値）。全部入るよう値の大きさを決める
   const total = S.players.reduce((a,p)=>a+st(p),0);
@@ -415,9 +414,9 @@ function makeImage(){
   stats.forEach(([k, v], i) => {
     const cx = pad + cw * i + cw / 2;
     g.textAlign = 'center';
-    g.fillStyle = GOLD_DIM; g.font = F(600, 20); track(4); g.fillText(k, cx + 2, 360); track(0);
-    g.fillStyle = '#fff'; g.font = F(600, vs); g.fillText(v, cx, 416);
-    if (i > 0){ g.fillStyle = LINE; g.fillRect(pad + cw * i, 336, 1, 88); }
+    g.fillStyle = GOLD_DIM; g.font = F(600, 20); track(4); g.fillText(k, cx + 2, 328); track(0);
+    g.fillStyle = '#fff'; g.font = F(600, vs); g.fillText(v, cx, 384);
+    if (i > 0){ g.fillStyle = LINE; g.fillRect(pad + cw * i, 304, 1, 88); }
   });
   g.textAlign = 'left';
 

@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>シートドロー</title>
+<style>
+:root{
+  --bg:#f2f2f7; --card:rgba(255,255,255,.78); --line:rgba(60,60,67,.14);
+  --text:#1c1c1e; --sub:#6e6e73; --blue:#007aff; --red:#ff3b30; --green:#34c759; --orange:#ff9500;
+  --sel:rgba(0,122,255,.14);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#000;--card:rgba(44,44,46,.72);--line:rgba(235,235,245,.14);--text:#f5f5f7;--sub:#98989f;--sel:rgba(10,132,255,.28)}
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-font-smoothing:antialiased}
+body{min-height:100vh;background:
+  radial-gradient(1200px 600px at 10% -10%,rgba(0,122,255,.10),transparent 60%),
+  radial-gradient(900px 500px at 100% 0,rgba(52,199,89,.08),transparent 60%),var(--bg)}
+.wrap{max-width:1280px;margin:0 auto;padding:20px 20px 80px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:26px;font-weight:700;margin:0;letter-spacing:.01em}
+.grow{flex:1}
+.glass{background:var(--card);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);
+  border:1px solid var(--line);border-radius:18px;box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 8px 30px rgba(0,0,0,.06)}
+.btn{appearance:none;border:0;border-radius:999px;padding:9px 16px;font:600 14px/1 inherit;cursor:pointer;
+  background:rgba(120,120,128,.14);color:var(--text);white-space:nowrap}
+.btn:hover{filter:brightness(.97)}
+.btn.primary{background:var(--blue);color:#fff}
+.btn.danger{color:var(--red)}
+.btn:disabled{opacity:.4;cursor:default}
+.panel{padding:16px;margin-bottom:16px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--sub);font-weight:600}
+input,select,textarea{font:15px/1.4 inherit;color:var(--text);background:rgba(120,120,128,.10);border:1px solid transparent;
+  border-radius:10px;padding:8px 10px;outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--blue);background:transparent}
+textarea{width:100%;min-height:180px;resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.hint{font-size:12px;color:var(--sub)}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.stat{padding:12px 16px;min-width:130px}
+.stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--sub);font-weight:600}
+.layout{display:grid;grid-template-columns:1fr 300px;gap:16px;align-items:start}
+@media (max-width:980px){.layout{grid-template-columns:1fr}}
+.tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.tbl{padding:12px}
+.tbl h3{margin:2px 4px 8px;font-size:17px;display:flex;align-items:baseline;gap:8px}
+.tbl h3 small{font-size:12px;color:var(--sub);font-weight:600;margin-left:auto;font-variant-numeric:tabular-nums}
+.seat{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:8px;padding:7px 8px;border-radius:10px;
+  cursor:pointer;user-select:none;-webkit-user-select:none;min-height:38px;border:1px solid transparent;transition:background .12s}
+.seat+.seat{margin-top:2px}
+.seat:hover{background:rgba(120,120,128,.08)}
+.seat .no{font-size:12px;color:var(--sub);font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.seat .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seat .st{font-variant-numeric:tabular-nums;color:var(--sub);font-size:14px}
+.seat.empty .nm{color:var(--sub);font-weight:400}
+.seat.sel{background:var(--sel);border-color:var(--blue)}
+.seat.over{background:var(--sel);border-style:dashed;border-color:var(--blue)}
+.seat.target{border-color:rgba(0,122,255,.35);border-style:dashed}
+.tag{display:inline-block;font-size:11px;font-weight:700;color:var(--orange);margin-left:6px}
+.list{padding:12px;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+.list h3{margin:2px 4px 8px;font-size:15px}
+.li{display:grid;grid-template-columns:22px 1fr auto 46px;gap:6px;font-size:13px;padding:5px 4px;border-bottom:1px solid var(--line);
+  font-variant-numeric:tabular-nums}
+.li .r{color:var(--sub)}
+.li .s{text-align:right}
+.li .p{text-align:right;font-weight:700;color:var(--blue)}
+.warn{color:var(--red);font-size:13px;margin-top:8px;white-space:pre-line}
+.preview{font-size:13px;margin-top:8px;color:var(--sub)}
+.bar{position:sticky;top:0;z-index:5;padding:10px 12px;margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.hide{display:none!important}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:20;padding:20px}
+.modal .box{max-width:min(92vw,720px);max-height:92vh;overflow:auto;padding:16px}
+.modal img{width:100%;border-radius:10px;display:block;margin-bottom:12px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(28,28,30,.9);color:#fff;
+  padding:10px 18px;border-radius:999px;font-size:14px;z-index:30;transition:opacity .2s}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>シートドロー</h1>
+    <div class="grow"></div>
+    <button class="btn" id="btnEdit" title="入力に戻る">入力</button>
+  </header>
+
+  <!-- 入力 -->
+  <section id="inputView">
+    <div class="glass panel">
+      <div class="row" style="margin-bottom:12px">
+        <label class="f" style="flex:2;min-width:260px">大会名<input id="title" placeholder="CASA POKER LEAGUE Day2 Final"></label>
+        <label class="f" style="flex:1;min-width:140px">日付<input id="date" placeholder="12/14"></label>
+        <label class="f">1卓の席数<select id="seats"></select></label>
+        <label class="f">卓数<select id="tableCount"></select></label>
+      </div>
+      <textarea id="raw" placeholder="名前　Fans ID　スタック（1行に1人）
+Deke	29986	137,000
+せんだい	173589	619,000
+匿名		237,000"></textarea>
+      <div class="hint">スプシの「通過スタック一覧」をそのまま貼ってもOK。Fans ID が同じ人はスタックを足して1人にします。</div>
+      <div id="preview" class="preview"></div>
+      <div id="warn" class="warn"></div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn primary" id="btnDraw">割り振る</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 結果 -->
+  <section id="drawView" class="hide">
+    <div class="stats">
+      <div class="glass stat"><span>Entry</span><b id="sEntry">0</b></div>
+      <div class="glass stat"><span>Total</span><b id="sTotal">0</b></div>
+      <div class="glass stat"><span>Average</span><b id="sAve">0</b></div>
+    </div>
+    <div class="glass bar">
+      <button class="btn" id="btnUndo">元に戻す</button>
+      <button class="btn" id="btnRedraw">引き直す</button>
+      <span class="hint" id="moveHint">名前をタップ → 動かしたい席をタップ（ドラッグでも可）</span>
+      <div class="grow"></div>
+      <button class="btn" id="btnCopy">スプシ用にコピー</button>
+      <button class="btn primary" id="btnImage">SNS画像</button>
+    </div>
+    <div class="layout">
+      <div class="tables" id="tables"></div>
+      <aside class="glass list">
+        <h3>スタック順</h3>
+        <div id="list"></div>
+      </aside>
+    </div>
+  </section>
+</div>
+
+<div class="modal hide" id="modal">
+  <div class="glass box">
+    <img id="imgOut" alt="">
+    <div class="row">
+      <button class="btn primary" id="btnSave">保存</button>
+      <button class="btn" id="btnShare">共有</button>
+      <div class="grow"></div>
+      <button class="btn" id="btnClose">閉じる</button>
+    </div>
+  </div>
+</div>
+<div class="toast hide" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'casa-seat-draw-v1';
+const fmt = n => Number(n || 0).toLocaleString('en-US');
+const TNAMES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+let S = { title:'', date:'', seats:9, tableCount:0, raw:'', players:[], tables:[] };
+let history = [];
+let selected = null; // {t,s}
+
+/* ---------- 読み込み（テキスト → 人） ---------- */
+const isNum = s => /^[\d,，]+$/.test(s);
+const toNum = s => Number(String(s).replace(/[,，]/g,''));
+function parse(raw){
+  const lines = raw.split(/\r?\n/).map(l => l.replace(/　/g,' ').trimEnd()).filter(l => l.trim());
+  if(!lines.length) return { rows:[], warns:[] };
+  const split = l => l.includes('\t') ? l.split('\t').map(s=>s.trim()) : l.split(/\s*[,，]\s*(?=\D)|\s{1,}/).map(s=>s.trim());
+  const rows = [], warns = [];
+  let head = null, start = 0;
+  const h = lines[0].split('\t').map(s=>s.trim());
+  if (h.some(x => /名前|name/i.test(x))) {
+    head = { name:h.findIndex(x=>/名前|name/i.test(x)), fid:h.findIndex(x=>/fans|id/i.test(x)), stack:h.findIndex(x=>/スタック|stack/i.test(x)) };
+    start = 1;
+  }
+  for (let i = start; i < lines.length; i++){
+    const line = lines[i];
+    let name='', fid='', stack=null;
+    if (head && line.includes('\t')){
+      const c = line.split('\t').map(s=>s.trim());
+      name = c[head.name] || ''; fid = head.fid >= 0 ? (c[head.fid]||'') : '';
+      stack = head.stack >= 0 && c[head.stack] ? toNum(c[head.stack]) : null;
+    } else {
+      const c = line.includes('\t') ? line.split('\t').map(s=>s.trim()) : line.trim().split(/\s+/);
+      let k = 0;
+      while (k < c.length && (c[k]==='' || isNum(c[k]))) k++;       // 先頭の番号は飛ばす
+      if (k >= c.length) continue;
+      name = c[k];
+      const nums = c.slice(k+1).filter(x => x && isNum(x));
+      if (nums.length >= 2){ fid = nums[0]; stack = toNum(nums[nums.length-1]); }
+      else if (nums.length === 1){ stack = toNum(nums[0]); }
+      // 空の列が ID の位置にある（タブ区切りで ID 空）ときも stack 扱いでよい
+    }
+    if (!name) continue;
+    if (stack === null || isNaN(stack)) { warns.push(`${i+1}行目「${name}」：スタックが読めません`); continue; }
+    fid = String(fid||'').trim();
+    if (fid && !/^\d+$/.test(fid)) { warns.push(`「${name}」：Fans ID「${fid}」が数字だけでないため、ID なしとして扱いました`); fid=''; }
+    rows.push({ name, fid, stack });
+  }
+  return { rows, warns };
+}
+function merge(rows){
+  const out = [], byId = new Map();
+  rows.forEach((r, i) => {
+    if (r.fid && byId.has(r.fid)) { const p = byId.get(r.fid); p.stack += r.stack; p.count++; return; }
+    const p = { id:'p'+i, name:r.name, fid:r.fid, stack:r.stack, count:1 };
+    out.push(p); if (r.fid) byId.set(r.fid, p);
+  });
+  return out;
+}
+
+/* ---------- 割り振り ---------- */
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+function autoTables(n, seats){ return Math.max(1, Math.ceil(n / seats)); }
+function draw(){
+  const n = S.players.length, seats = S.seats;
+  const tc = S.tableCount || autoTables(n, seats);
+  if (n > tc * seats) { toast(`席が足りません（${tc}卓×${seats}席＝${tc*seats}席）`); return false; }
+  const order = shuffle(S.players.map(p=>p.id));
+  const groups = Array.from({length:tc}, () => []);
+  order.forEach((id, i) => groups[i % tc].push(id));        // 人数を均等に
+  shuffle(groups);
+  S.tables = groups.map((g, t) => {
+    const seatsArr = Array(seats).fill(null);
+    const pos = shuffle([...Array(seats).keys()]).slice(0, g.length);
+    g.forEach((id, k) => seatsArr[pos[k]] = id);
+    return { name: TNAMES[t] || String(t+1), seats: seatsArr };
+  });
+  return true;
+}
+
+/* ---------- 画面 ---------- */
+const pById = id => S.players.find(p=>p.id===id);
+function seatLabel(id){
+  for (const t of S.tables){ const s = t.seats.indexOf(id); if (s>=0) return `${t.name} - ${s+1}`; }
+  return '';
+}
+function save(){ localStorage.setItem(KEY, JSON.stringify(S)); }
+function render(){
+  const inDraw = S.tables.length > 0;
+  $('inputView').classList.toggle('hide', inDraw);
+  $('drawView').classList.toggle('hide', !inDraw);
+  $('btnEdit').classList.toggle('hide', !inDraw);
+  if (!inDraw) { renderPreview(); return; }
+  const total = S.players.reduce((a,p)=>a+p.stack,0);
+  $('sEntry').textContent = S.players.length;
+  $('sTotal').textContent = fmt(total);
+  $('sAve').textContent = fmt(Math.round(total / (S.players.length||1)));
+  $('btnUndo').disabled = !history.length;
+
+  const box = $('tables'); box.innerHTML = '';
+  S.tables.forEach((t, ti) => {
+    const div = document.createElement('div'); div.className = 'glass tbl';
+    const ps = t.seats.filter(Boolean).map(pById);
+    const sum = ps.reduce((a,p)=>a+p.stack,0);
+    div.innerHTML = `<h3>Table ${t.name}<small>${ps.length}人 ・ ${fmt(sum)}</small></h3>`;
+    t.seats.forEach((id, si) => {
+      const p = id ? pById(id) : null;
+      const el = document.createElement('div');
+      el.className = 'seat' + (p ? '' : ' empty');
+      if (selected && selected.t===ti && selected.s===si) el.classList.add('sel');
+      else if (selected) el.classList.add('target');
+      el.innerHTML = `<span class="no">${si+1}</span><span class="nm">${p ? esc(p.name) + (p.count>1?`<span class="tag">×${p.count}</span>`:'') : '空き'}</span><span class="st">${p ? fmt(p.stack) : ''}</span>`;
+      el.dataset.t = ti; el.dataset.s = si;
+      el.draggable = !!p;
+      el.addEventListener('click', () => onSeat(ti, si));
+      el.addEventListener('dragstart', e => { selected = {t:ti,s:si}; e.dataTransfer.setData('text/plain', ti+','+si); e.dataTransfer.effectAllowed='move'; });
+      el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('over'); });
+      el.addEventListener('dragleave', () => el.classList.remove('over'));
+      el.addEventListener('drop', e => { e.preventDefault(); const [a,b] = e.dataTransfer.getData('text/plain').split(',').map(Number); selected=null; move(a,b,ti,si); });
+      div.appendChild(el);
+    });
+    box.appendChild(div);
+  });
+
+  const list = $('list'); list.innerHTML = '';
+  [...S.players].sort((a,b)=>b.stack-a.stack).forEach((p, i) => {
+    const d = document.createElement('div'); d.className='li';
+    d.innerHTML = `<span class="r">${i+1}</span><span>${esc(p.name)}${p.count>1?`<span class="tag">×${p.count}</span>`:''}</span><span class="s">${fmt(p.stack)}</span><span class="p">${seatLabel(p.id)}</span>`;
+    list.appendChild(d);
+  });
+}
+function renderPreview(){
+  const { rows, warns } = parse($('raw').value);
+  const ps = merge(rows);
+  const merged = rows.length - ps.length;
+  const tcAuto = autoTables(ps.length, S.seats);
+  $('preview').textContent = rows.length ? `${rows.length}行 → ${ps.length}人${merged?`（同じ Fans ID を ${merged}件まとめた）`:''} ・ 自動なら ${tcAuto}卓` : '';
+  $('warn').textContent = warns.join('\n');
+  const opt = $('tableCount').querySelector('option[value="0"]');
+  if (opt) opt.textContent = `自動（${tcAuto}）`;
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- 移動 ---------- */
+function onSeat(t, s){
+  if (!selected){
+    if (!S.tables[t].seats[s]) return;
+    selected = {t, s}; render(); return;
+  }
+  const a = selected; selected = null;
+  if (a.t===t && a.s===s) { render(); return; }
+  move(a.t, a.s, t, s);
+}
+function move(at, as, bt, bs){
+  if (at===bt && as===bs) { render(); return; }
+  history.push(JSON.stringify(S.tables)); if (history.length>100) history.shift();
+  const A = S.tables[at].seats, B = S.tables[bt].seats;
+  [A[as], B[bs]] = [B[bs], A[as]];
+  save(); render();
+}
+
+/* ---------- 画像 ---------- */
+const logo = new Image(); logo.src = 'logo-casa.png';
+function makeImage(){
+  const W = 1080, tc = S.tables.length, seats = S.seats;
+  const cols = tc <= 1 ? 1 : tc <= 4 ? 2 : 3;
+  const rowsN = Math.ceil(tc / cols);
+  const pad = 56, gap = 22, headH = 300, footH = 70;
+  const two = cols === 3;                 // 3列のときは名前とスタックを2段にして名前を切らない
+  const rowH = two ? 60 : 50;
+  const blockH = 74 + seats * rowH + 16;
+  const gridH = rowsN * blockH + (rowsN-1) * gap;
+  const H = Math.max(1080, headH + gridH + footH + 20);
+  const oy = headH + Math.max(0, (H - headH - footH - gridH) / 2 - 10);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const F = (w, px) => `${w} ${px}px -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif`;
+
+  // 背景
+  const bg = g.createLinearGradient(0,0,0,H); bg.addColorStop(0,'#0f1a14'); bg.addColorStop(1,'#07100b');
+  g.fillStyle = bg; g.fillRect(0,0,W,H);
+  const gl = g.createRadialGradient(W/2,-100,50,W/2,-100,900); gl.addColorStop(0,'rgba(212,175,90,.22)'); gl.addColorStop(1,'rgba(212,175,90,0)');
+  g.fillStyle = gl; g.fillRect(0,0,W,H);
+  const GOLD = '#d9b45f';
+
+  // 見出し
+  if (logo.complete && logo.naturalWidth){ const lw = 220, lh = lw*logo.naturalHeight/logo.naturalWidth; g.drawImage(logo, pad, 52, lw, lh); }
+  g.fillStyle = GOLD; g.font = F(800, 26); g.textAlign = 'right';
+  g.fillText('SEAT DRAW', W-pad, 82);
+  g.textAlign = 'left';
+  g.fillStyle = '#fff'; g.font = F(800, 46);
+  fitText(g, S.title || 'Seat Draw', pad, 170, W - pad*2);
+  g.fillStyle = 'rgba(255,255,255,.7)'; g.font = F(600, 26);
+  const total = S.players.reduce((a,p)=>a+p.stack,0);
+  const info = [S.date, `Entry ${S.players.length}`, `Total ${fmt(total)}`, `Ave ${fmt(Math.round(total/(S.players.length||1)))}`].filter(Boolean).join('   ·   ');
+  fitText(g, info, pad, 222, W - pad*2);
+  g.strokeStyle = 'rgba(217,180,95,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(pad, 256); g.lineTo(W-pad, 256); g.stroke();
+
+  // 卓
+  const bw = (W - pad*2 - gap*(cols-1)) / cols;
+  const nameSize = cols === 3 ? 22 : 26, stackSize = cols === 3 ? 19 : 22;
+  S.tables.forEach((t, i) => {
+    const cx = pad + (i % cols) * (bw + gap), cy = oy + Math.floor(i / cols) * (blockH + gap);
+    rr(g, cx, cy, bw, blockH, 18); g.fillStyle = 'rgba(255,255,255,.06)'; g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1.5; g.stroke();
+    g.fillStyle = GOLD; g.font = F(800, 30); g.fillText(`TABLE ${t.name}`, cx+22, cy+48);
+    t.seats.forEach((id, s) => {
+      const y = cy + 74 + s * rowH;
+      if (s % 2 === 0){ g.fillStyle = 'rgba(255,255,255,.035)'; g.fillRect(cx+10, y, bw-20, rowH); }
+      const p = id ? pById(id) : null;
+      const mid = y + rowH/2 + 8;
+      g.fillStyle = 'rgba(255,255,255,.45)'; g.font = F(700, stackSize); g.textAlign = 'center';
+      g.fillText(String(s+1), cx+36, mid);
+      g.textAlign = 'left';
+      if (p && two){
+        g.fillStyle = '#fff'; g.font = F(700, 24);
+        fitText(g, p.name, cx+62, y + 27, bw - 62 - 18);
+        g.fillStyle = 'rgba(255,255,255,.7)'; g.font = F(600, 18);
+        g.fillText(fmt(p.stack), cx+62, y + 50);
+      } else if (p){
+        g.fillStyle = 'rgba(255,255,255,.75)'; g.font = F(600, stackSize); g.textAlign = 'right';
+        const st = fmt(p.stack); g.fillText(st, cx+bw-22, mid);
+        const sw = g.measureText(st).width;
+        g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = F(700, nameSize);
+        fitText(g, p.name, cx+62, mid, bw - 62 - 22 - sw - 14);
+      } else {
+        g.fillStyle = 'rgba(255,255,255,.22)'; g.font = F(500, stackSize); g.fillText('—', cx+62, mid);
+      }
+    });
+  });
+  // 下
+  g.fillStyle = 'rgba(255,255,255,.4)'; g.font = F(600, 20); g.textAlign = 'center';
+  g.fillText('casa poker', W/2, H - 32);
+  return c.toDataURL('image/png');
+}
+function rr(g,x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
+function fitText(g, text, x, y, maxW){
+  let t = String(text);
+  if (g.measureText(t).width <= maxW) { g.fillText(t, x, y); return; }
+  // 縮めずに末尾を省略（字はつぶさない）
+  while (t.length > 1 && g.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+  g.fillText(t + '…', x, y);
+}
+
+/* ---------- その他 ---------- */
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.remove('hide'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.add('hide'),1800); }
+function fileName(){ return `seatdraw_${(S.date||'').replace(/[\/\s]/g,'-') || 'casa'}.png`; }
+
+function init(){
+  for (let i=6;i<=10;i++) $('seats').insertAdjacentHTML('beforeend', `<option value="${i}">${i}</option>`);
+  $('tableCount').insertAdjacentHTML('beforeend', `<option value="0">自動</option>`);
+  for (let i=1;i<=12;i++) $('tableCount').insertAdjacentHTML('beforeend', `<option value="${i}">${i}</option>`);
+  try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)||'{}')); } catch(e){}
+  $('title').value = S.title; $('date').value = S.date; $('raw').value = S.raw;
+  $('seats').value = S.seats; $('tableCount').value = S.tableCount;
+
+  ['title','date'].forEach(k => $(k).addEventListener('input', e => { S[k] = e.target.value; save(); }));
+  $('raw').addEventListener('input', e => { S.raw = e.target.value; save(); renderPreview(); });
+  $('seats').addEventListener('change', e => { S.seats = +e.target.value; save(); renderPreview(); });
+  $('tableCount').addEventListener('change', e => { S.tableCount = +e.target.value; save(); });
+
+  $('btnDraw').onclick = () => {
+    const { rows } = parse($('raw').value);
+    if (!rows.length) { toast('参加者を入れてください'); return; }
+    S.players = merge(rows); history = []; selected = null;
+    if (draw()) { save(); render(); scrollTo(0,0); }
+  };
+  $('btnRedraw').onclick = () => {
+    if (!confirm('席を全部引き直します。よろしいですか？')) return;
+    history.push(JSON.stringify(S.tables)); selected=null; draw(); save(); render();
+  };
+  $('btnUndo').onclick = () => { if(!history.length) return; S.tables = JSON.parse(history.pop()); selected=null; save(); render(); };
+  $('btnEdit').onclick = () => {
+    if (!confirm('入力に戻ると、今の席割りは消えます。よろしいですか？')) return;
+    S.tables = []; history = []; selected = null; save(); render();
+  };
+  $('btnCopy').onclick = async () => {
+    const lines = ['卓\t席\t名前\tFans ID\tスタック'];
+    S.tables.forEach(t => t.seats.forEach((id, s) => { if(!id) return; const p=pById(id); lines.push([t.name, s+1, p.name, p.fid, p.stack].join('\t')); }));
+    try { await navigator.clipboard.writeText(lines.join('\n')); toast('コピーしました'); } catch(e){ toast('コピーできませんでした'); }
+  };
+  $('btnImage').onclick = () => {
+    const go = () => { $('imgOut').src = makeImage(); $('modal').classList.remove('hide'); };
+    logo.complete ? go() : (logo.onload = logo.onerror = go);
+  };
+  $('btnClose').onclick = () => $('modal').classList.add('hide');
+  $('modal').addEventListener('click', e => { if (e.target.id==='modal') $('modal').classList.add('hide'); });
+  $('btnSave').onclick = () => { const a=document.createElement('a'); a.href=$('imgOut').src; a.download=fileName(); a.click(); };
+  $('btnShare').onclick = async () => {
+    try {
+      const blob = await (await fetch($('imgOut').src)).blob();
+      const file = new File([blob], fileName(), {type:'image/png'});
+      if (navigator.canShare && navigator.canShare({files:[file]})) await navigator.share({files:[file]});
+      else toast('この端末では共有できません。保存を使ってください');
+    } catch(e){}
+  };
+  document.addEventListener('keydown', e => {
+    if (e.key==='Escape'){ if(selected){selected=null;render();} $('modal').classList.add('hide'); }
+    if ((e.metaKey||e.ctrlKey) && e.key==='z' && !$('drawView').classList.contains('hide') && document.activeElement.tagName!=='TEXTAREA'){ e.preventDefault(); $('btnUndo').click(); }
+  });
+  render();
+}
+init();
+</script>
+</body>
+</html>

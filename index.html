@@ -84,6 +84,9 @@ textarea{width:100%;min-height:180px;resize:vertical;font-family:ui-monospace,Me
 .hide{display:none!important}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:20;padding:20px}
 .modal .box{max-width:min(92vw,720px);max-height:92vh;overflow:auto;padding:16px}
+.seg{display:inline-flex;background:rgba(120,120,128,.16);border-radius:10px;padding:2px;margin-bottom:12px}
+.seg button{appearance:none;border:0;background:transparent;color:var(--text);font:600 14px/1 inherit;padding:8px 16px;border-radius:8px;cursor:pointer}
+.seg button.on{background:var(--blue);color:#fff}
 .modal img{width:100%;border-radius:10px;display:block;margin-bottom:12px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(28,28,30,.9);color:#fff;
   padding:10px 18px;border-radius:999px;font-size:14px;z-index:30;transition:opacity .2s}
@@ -153,6 +156,7 @@ Deke	29986	137,000
 
 <div class="modal hide" id="modal">
   <div class="glass box">
+    <div class="seg" id="imgSeg"><button data-k="seat" class="on">席割り</button><button data-k="stack">スタック順</button></div>
     <img id="imgOut" alt="">
     <div class="row">
       <button class="btn primary" id="btnSave">保存</button>
@@ -360,7 +364,8 @@ function move(at, as, bt, bs){
 
 /* ---------- 画像 ---------- */
 const logo = new Image(); logo.src = 'logo-casa.png';
-function makeImage(){
+function makeImage(kind){
+  const isStack = kind === 'stack';   // 'stack' ＝ スタック順、ほかは席割り
   // 余白は 8 の倍数だけを使う。強い色は金 1 つ。強弱は太さでなく大きさで。
   const W = 1080, tc = S.tables.length, seats = S.seats;
   const cols = tc <= 1 ? 1 : tc <= 4 ? 2 : 3;
@@ -375,7 +380,12 @@ function makeImage(){
   const GOLD = '#d9b45f', GOLD_DIM = 'rgba(217,180,95,.72)', LINE = 'rgba(255,255,255,.10)';
 
   const headH = 424;
-  const gridH = rowsN * blockH + (rowsN-1) * gap;
+  // スタック順の並び
+  const ranked = [...S.players].sort((a,b) => st(b) - st(a));
+  const lcols = ranked.length > 16 ? 2 : 1;
+  const lrows = Math.ceil(ranked.length / lcols);
+  const lrowH = 56;
+  const gridH = isStack ? lrows * lrowH + 32 : rowsN * blockH + (rowsN-1) * gap;
   const H = Math.max(1080, headH + gridH + footH);
   const oy = headH + Math.max(0, Math.round((H - headH - footH - gridH) / 2 / 8) * 8);
   const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -392,8 +402,10 @@ function makeImage(){
   // 題：SEAT DRAW を主役に
   g.textAlign = 'center';
   const tg = g.createLinearGradient(0, 80, 0, 176); tg.addColorStop(0,'#f1d891'); tg.addColorStop(1,'#c29a45');
-  g.fillStyle = tg; g.font = F(400, 104, SERIF); track(10);
-  g.fillText('SEAT DRAW', W/2 + 5, 168); track(0);
+  const head = isStack ? 'CHIP COUNT' : 'SEAT DRAW';
+  let hs = 104; g.font = F(400, hs, SERIF); track(10);
+  while (hs > 64 && g.measureText(head).width > W - pad*2) { hs -= 4; g.font = F(400, hs, SERIF); }
+  g.fillStyle = tg; g.fillText(head, W/2 + 5, 168); track(0);
   if (S.title){ g.fillStyle = '#fff'; g.font = F(600, 36); track(1); fitText(g, S.title, W/2, 232, W - pad*2, 'center'); track(0); }
 
   // 細い線
@@ -420,6 +432,37 @@ function makeImage(){
   });
   g.textAlign = 'left';
 
+  if (isStack) {
+    // スタック順：1枚の箱に、順位・名前・席・スタック
+    const bx = pad, bwid = W - pad*2;
+    rr(g, bx, oy, bwid, gridH, 16);
+    const cg = g.createLinearGradient(0, oy, 0, oy+gridH); cg.addColorStop(0,'rgba(255,255,255,.07)'); cg.addColorStop(1,'rgba(255,255,255,.03)');
+    g.fillStyle = cg; g.fill();
+    g.strokeStyle = 'rgba(217,180,95,.28)'; g.lineWidth = 1.5; g.stroke();
+    const cgap = 40, cwL = (bwid - 48 - cgap*(lcols-1)) / lcols;
+    if (lcols > 1) { g.fillStyle = LINE; g.fillRect(bx + 24 + cwL + cgap/2, oy + 24, 1, gridH - 48); }
+    g.font = F(500, lcols === 1 ? 24 : 22);
+    const maxSW = Math.max(0, ...ranked.map(p => g.measureText(fmt(st(p))).width));
+    ranked.forEach((p, i) => {
+      const col = Math.floor(i / lrows), row = i % lrows;
+      const x0 = bx + 24 + col * (cwL + cgap), y = oy + 16 + row * lrowH, mid = y + lrowH/2 + 9;
+      if (row > 0) { g.fillStyle = LINE; g.fillRect(x0, y, cwL, 1); }
+      const wide = lcols === 1, rankW = wide ? 64 : 48, stackW = maxSW + 16;
+      g.textAlign = 'center'; g.fillStyle = i < 3 ? GOLD : GOLD_DIM; g.font = F(400, i < 3 ? 30 : 24, SERIF);
+      g.fillText(String(i+1), x0 + rankW/2, mid + (i < 3 ? 2 : 0));
+      g.textAlign = 'right'; g.fillStyle = 'rgba(255,255,255,.85)'; g.font = F(500, wide ? 24 : 22);
+      g.fillText(fmt(st(p)), x0 + cwL - 8, mid);
+      g.fillStyle = GOLD_DIM; g.font = F(500, wide ? 20 : 18);
+      const seat = seatLabel(p.id).replace(/\s/g, '');
+      const seatX = x0 + cwL - 8 - stackW - 8; g.fillText(seat, seatX, mid);
+      const seatW = g.measureText(seat).width;
+      g.textAlign = 'left'; g.fillStyle = '#fff';
+      const nameMax = seatX - seatW - 16 - (x0 + rankW);
+      let ns = wide ? 26 : 22; g.font = F(600, ns);
+      while (ns > (wide ? 20 : 17) && g.measureText(p.name).width > nameMax) { ns--; g.font = F(600, ns); }   // 切る前に少し小さく
+      fitText(g, p.name, x0 + rankW, mid, nameMax);
+    });
+  } else {
   // 卓
   const bw = (W - pad*2 - gap*(cols-1)) / cols;
   const nameSize = two ? 24 : 28, stackSize = two ? 20 : 24;
@@ -458,6 +501,7 @@ function makeImage(){
       }
     });
   });
+  }
   // 下
   if (logo.complete && logo.naturalWidth){ const lw = 160, lh = lw*logo.naturalHeight/logo.naturalWidth; g.drawImage(logo, (W-lw)/2, H - 48 - lh, lw, lh); }
   g.textAlign = 'left';
@@ -473,9 +517,16 @@ function fitText(g, text, x, y, maxW, align){
   g.fillText(t + '…', x, y);
 }
 
+function showImg(k){
+  imgKind = k;
+  $('imgSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+  $('imgOut').src = makeImage(k);
+}
+
 /* ---------- その他 ---------- */
 function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.remove('hide'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.add('hide'),1800); }
-function fileName(){ return `seatdraw_${(S.date||'').replace(/[\/\s]/g,'-') || 'casa'}.png`; }
+let imgKind = 'seat';
+function fileName(){ return `${imgKind === 'stack' ? 'chipcount' : 'seatdraw'}_${(S.date||'').replace(/[\/\s]/g,'-') || 'casa'}.png`; }
 
 function init(){
   for (let i=6;i<=10;i++) $('seats').insertAdjacentHTML('beforeend', `<option value="${i}">${i}</option>`);
@@ -520,9 +571,10 @@ function init(){
     try { await navigator.clipboard.writeText(lines.join('\n')); toast('コピーしました'); } catch(e){ toast('コピーできませんでした'); }
   };
   $('btnImage').onclick = () => {
-    const go = () => { $('imgOut').src = makeImage(); $('modal').classList.remove('hide'); };
+    const go = () => { showImg(imgKind); $('modal').classList.remove('hide'); };
     logo.complete ? go() : (logo.onload = logo.onerror = go);
   };
+  $('imgSeg').querySelectorAll('button').forEach(b => b.onclick = () => showImg(b.dataset.k));
   $('btnClose').onclick = () => $('modal').classList.add('hide');
   $('modal').addEventListener('click', e => { if (e.target.id==='modal') $('modal').classList.add('hide'); });
   $('btnSave').onclick = () => { const a=document.createElement('a'); a.href=$('imgOut').src; a.download=fileName(); a.click(); };

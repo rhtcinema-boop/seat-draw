@@ -38,7 +38,7 @@ input,select,textarea{font:15px/1.4 inherit;color:var(--text);background:rgba(12
   border-radius:10px;padding:8px 10px;outline:none}
 input:focus,textarea:focus,select:focus{border-color:var(--blue);background:transparent}
 textarea{width:100%;min-height:180px;resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:13px}
-.hint{font-size:12px;color:var(--sub)}
+.hint{font-size:12px;color:var(--sub);word-break:keep-all;overflow-wrap:anywhere}
 .stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
 .stat{padding:12px 16px;min-width:130px}
 .stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
@@ -120,7 +120,7 @@ Deke	29986	137,000
     <div class="glass bar">
       <button class="btn" id="btnUndo">元に戻す</button>
       <button class="btn" id="btnRedraw">引き直す</button>
-      <span class="hint" id="moveHint">名前をタップ → 動かしたい席をタップ（ドラッグでも可）</span>
+      <span class="hint" id="moveHint">名前をタップ →<wbr>動かしたい席をタップ<wbr>（ドラッグでも可）</span>
       <div class="grow"></div>
       <button class="btn" id="btnCopy">スプシ用にコピー</button>
       <button class="btn primary" id="btnImage">SNS画像</button>
@@ -159,12 +159,13 @@ let history = [];
 let selected = null; // {t,s}
 
 /* ---------- 読み込み（テキスト → 人） ---------- */
-const isNum = s => /^[\d,，]+$/.test(s);
-const toNum = s => Number(String(s).replace(/[,，]/g,''));
+const isNum = s => /^\d[\d,]*$/.test(s);
+const toNum = s => Number(String(s).replace(/,/g,''));
+// 全角の数字・カンマ・スペースを半角に
+const norm = s => s.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[，、]/g, ',').replace(/\u3000/g, ' ');
 function parse(raw){
-  const lines = raw.split(/\r?\n/).map(l => l.replace(/　/g,' ').trimEnd()).filter(l => l.trim());
+  const lines = raw.split(/\r?\n/).map(l => norm(l).trimEnd()).filter(l => l.trim());
   if(!lines.length) return { rows:[], warns:[] };
-  const split = l => l.includes('\t') ? l.split('\t').map(s=>s.trim()) : l.split(/\s*[,，]\s*(?=\D)|\s{1,}/).map(s=>s.trim());
   const rows = [], warns = [];
   let head = null, start = 0;
   const h = lines[0].split('\t').map(s=>s.trim());
@@ -175,20 +176,24 @@ function parse(raw){
   for (let i = start; i < lines.length; i++){
     const line = lines[i];
     let name='', fid='', stack=null;
-    if (head && line.includes('\t')){
+    if (head && line.includes('\t') && head.stack >= 0){
       const c = line.split('\t').map(s=>s.trim());
       name = c[head.name] || ''; fid = head.fid >= 0 ? (c[head.fid]||'') : '';
-      stack = head.stack >= 0 && c[head.stack] ? toNum(c[head.stack]) : null;
+      const sv = c[head.stack] || '';
+      stack = isNum(sv) ? toNum(sv) : null;
     } else {
+      // 区切りなし：［番号］名前（空白を含んでよい） ［Fans ID］ スタック ［以降は無視］
       const c = line.includes('\t') ? line.split('\t').map(s=>s.trim()) : line.trim().split(/\s+/);
       let k = 0;
       while (k < c.length && (c[k]==='' || isNum(c[k]))) k++;       // 先頭の番号は飛ばす
       if (k >= c.length) continue;
-      name = c[k];
-      const nums = c.slice(k+1).filter(x => x && isNum(x));
-      if (nums.length >= 2){ fid = nums[0]; stack = toNum(nums[nums.length-1]); }
+      const nm = [];
+      while (k < c.length && !isNum(c[k])) { if (c[k]) nm.push(c[k]); k++; }
+      if (!line.includes('\t')) name = nm.join(' ');
+      else name = nm[0] || '';
+      const nums = c.slice(k).filter(x => x && isNum(x));
+      if (nums.length >= 2){ fid = nums[0]; stack = toNum(nums[1]); }
       else if (nums.length === 1){ stack = toNum(nums[0]); }
-      // 空の列が ID の位置にある（タブ区切りで ID 空）ときも stack 扱いでよい
     }
     if (!name) continue;
     if (stack === null || isNaN(stack)) { warns.push(`${i+1}行目「${name}」：スタックが読めません`); continue; }
@@ -264,6 +269,7 @@ function render(){
       el.draggable = !!p;
       el.addEventListener('click', () => onSeat(ti, si));
       el.addEventListener('dragstart', e => { selected = {t:ti,s:si}; e.dataTransfer.setData('text/plain', ti+','+si); e.dataTransfer.effectAllowed='move'; });
+      el.addEventListener('dragend', () => { if (selected) { selected = null; render(); } });
       el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('over'); });
       el.addEventListener('dragleave', () => el.classList.remove('over'));
       el.addEventListener('drop', e => { e.preventDefault(); const [a,b] = e.dataTransfer.getData('text/plain').split(',').map(Number); selected=null; move(a,b,ti,si); });
